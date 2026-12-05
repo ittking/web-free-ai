@@ -1,25 +1,48 @@
 # fkclaude
 
-在 Claude 网页中读取或编辑已经授权的本地 VS Code 项目。每个部署只需要一个随机密钥，多个窗口可以连到同一个 Worker。Worker 提供 MCP，Durable Object 将任务送给指定窗口，文件操作由插件在本机完成。
+fkclaude 把 Claude 网页连接到你本机的 VS Code。你可以在 Claude 里查看哪些项目在线，选择一个窗口，然后让它读代码、编辑文件，或运行测试脚本和 Git 命令。家里和办公室即使打开了同名项目，也可以分别操作。
+
+## 项目怎么工作
+
+| 组件 | 职责 |
+| --- | --- |
+| [Cloudflare Worker](worker/index.mjs) | 提供 `/mcp`，验证部署密钥，使用 Durable Object 管理在线窗口并转发工具请求。 |
+| [VS Code 扩展](extension/README.md) | 从本机主动连接 Worker，注册当前工作区，在授权范围内执行文件操作或 Shell 命令，并回传结果。 |
+| [Claude 设置 Skill](skills/claude-fkclaude-setup/SKILL.md) | 为维护者提供 Claude 账号与连接器设置流程，也支持切换账号、退出登录和查询访问暂停通知。手动连接扩展时无需安装这个 Skill。 |
+
+每个部署使用一个 `BRIDGE_TOKEN`，供 Claude 连接器和已授权的 VS Code 窗口共用。项目文件留在本机，所请求的文件内容和命令输出通过 Worker 回传给 Claude。
+
+## MCP 工具
+
+| 工具 | 用来做什么 | 所需权限 |
+| --- | --- | --- |
+| `list_projects` | 列出已连接的 VS Code 窗口，显示设备名、项目名、窗口编号和当前权限。 | 已连接 MCP |
+| `list_files` | 查看目标项目的文件列表，可按通配符筛选。 | 文件读取 |
+| `read_file` | 读取指定文本文件，可以从指定行开始，只读所需片段。 | 文件读取 |
+| `search_code` | 在目标项目中搜索文字，返回匹配的文件和行号。 | 文件读取 |
+| `edit_file` | 将文件中恰好出现一次的原文替换为新内容。 | 文件写入 |
+| `write_file` | 新建文件，或用新内容覆盖整个文件。 | 文件写入 |
+| `run_shell` | 运行非交互命令或多行脚本，例如执行测试、生成文件或运行 Git。结果包含退出码、标准输出和错误输出。 | Shell 执行 |
+
+典型流程是先问「现在有哪些项目在线？」，再说「读取家里 Mac mini 上的 Pingo 项目的 README」。除 `list_projects` 外，每个工具都需要该窗口的 `target_id`。窗口关闭或更换工作区后，旧 ID 会失效。重连会分配新 ID。
 
 ## 安装与连接
 
-1. 使用 Cloudflare CLI 支持的 Node.js 版本（22.23+ 或 24.22+ 对应 LTS 版本）。本地运行 `npm ci` 和 `npm run build`。通过 `npx cf auth login` 登录。本项目部署使用 `https://fkclaude.oopc.cc`。自用部署请将 `cloudflare.config.ts` 中的自定义域名改为账号下的域名，或启用 `workers.dev`。
-2. 用 `openssl rand -hex 32` 生成随机密钥。在首次部署时，将它写入受限权限的临时 JSON 文件（键为 `BRIDGE_TOKEN`），然后运行 `npx cf deploy --secrets-file <文件>`。部署后删除临时文件。以后可在 Worker 的 **Settings → Variables and Secrets** 更新该密钥，或再次通过 CLI 部署。
-3. 运行 `npm run package:extension`，在 VS Code 的扩展面板使用 **Install from VSIX** 安装 `dist/fkclaude-0.2.2.vsix`。
-4. 每个要接入的窗口都打开一个受信任的本地文件夹。在 fkclaude 面板填 Worker **根地址**和密钥，再点击「连接当前窗口」。如需编辑，在该窗口勾选「允许 Claude 写入当前项目」再连接。
-5. 在 Claude 网页添加自定义连接器，地址填 Worker 根地址加 `/mcp`，认证选择 API key 并以 `Authorization: Bearer` 发送同一把密钥。如果界面提供 **Request headers**，在此配置 `Authorization` 头并把值设为 `Bearer <你的密钥>`。
+1. 使用 Cloudflare CLI 支持的 Node.js 版本。运行 `npm ci` 和 `npm run build`，再运行 `npx cf auth login`。本项目部署在 `https://fkclaude.oopc.cc`。部署自己的实例时，请在 [cloudflare.config.ts](cloudflare.config.ts) 中改用你自己的域名，或启用 `workers.dev`。
+2. 用 `openssl rand -hex 32` 生成随机密钥。首次部署时，将密钥以 `BRIDGE_TOKEN` 写入受限权限的临时 JSON 文件，再运行 `npx cf deploy --secrets-file <文件>`。部署后删除临时文件。也可以在 Cloudflare 的 **Settings → Variables and Secrets** 中维护这个密钥。
+3. 执行 `npm run package:extension`，再在桌面版 VS Code 的扩展面板选择 **Install from VSIX**，安装 `dist/` 里生成的包。
+4. 在 VS Code 打开一个受信任的本地文件夹。在 **fkclaude** 面板输入 Worker 根地址（例如 `https://fkclaude.oopc.cc`）和密钥，再点「连接当前窗口」。
+5. 在 Claude 网页添加自定义连接器，名称填 `fkclaude`，地址使用 Worker 根地址加 `/mcp`。认证选择 **API key → Authorization: Bearer**，填同一把密钥。如果界面使用 **Request headers**，把 `Authorization` 的值设为 `Bearer <你的密钥>`。
 
-`/healthz` 可用于验证 Worker 已上线。插件地址不带 `/mcp`。密钥应使用 32–256 个无空格的 ASCII 字符，不写入 URL 或项目配置。
+Worker 的 `/healthz` 可用于检查服务是否可达。密钥应使用 32–256 个无空格的 ASCII 字符，保存在 Cloudflare Secret 和插件的密钥存储中。
 
-## 窗口与项目
+## 权限与支持范围
 
-- `list_projects` 返回在线且已授权的窗口。项目名、设备名和窗口短编号帮助辨认，同名项目按不同的 `target_id` 处理。
-- 文件工具和 `run_shell` 都需要 `target_id`。关窗、断线或更换工作区会令原目标失效。重连会产生新 ID。
-- 要运行脚本或 Git，在目标 VS Code 窗口勾选「允许 Claude 在当前窗口执行 Shell」，点击连接。开启后，发往该窗口的命令会直接执行。连接断开、切换项目或重新打开 VS Code 后需重新开启。
-- `run_shell` 支持非交互命令和多行脚本，返回退出码、stdout、stderr 和截断状态。默认 30 秒，最多 120 秒。命令以插件所在机器的当前用户权限运行，起始目录为所选项目。脚本自身能改变目录和访问该用户可访问的资源。
-- 如果写入或 Shell 命令发出后断线，先检查项目确认结果。Worker 不重发这些操作。
-- 当前支持单文件夹的本地 VS Code 窗口。空窗口、多根工作区和 Remote SSH/WSL 窗口不会注册。曾授权的工作区重新打开时可以只读重连。
+- **读取**是连接后的默认权限。文件工具使用项目相对路径。
+- **写入**需要在目标窗口勾选「允许 Claude 写入当前项目」，然后重新连接。
+- **Shell** 默认关闭，可在目标窗口单独开启。开启并连接后，该窗口收到的命令会直接执行。Shell 以本机用户权限运行，项目目录是起始目录。默认超时 30 秒，最多 120 秒。连接断开、切换项目或重新打开 VS Code 后，需要重新开启。
+- **操作结果未知**时先检查项目。如果文件写入或 Shell 执行途中断线，Worker 不会自动重发。
+- **工作区支持**限于受信任的单文件夹本地 VS Code 窗口。空窗口、多根工作区和 Remote SSH/WSL 窗口不会注册。
 
 ## 开发与验证
 
@@ -30,8 +53,8 @@ npm run build
 npm run package:extension
 ```
 
-本地模拟部署可用 `BRIDGE_TOKEN="$(openssl rand -hex 32)" npm run dev`，默认监听 `127.0.0.1:8788`。要在 VS Code 中手动连接，请先生成并保留要粘贴到插件里的同一个密钥。
+运行 `BRIDGE_TOKEN="$(openssl rand -hex 32)" npm run dev` 可启动本地模拟 Worker，默认地址为 `http://127.0.0.1:8788`。手动联调时，请先生成一个本地密钥，再把同一个值提供给启动命令和 VS Code 插件。
 
-真实编辑器回归可设置 `FKCLAUDE_VSCODE` 为 VS Code 应用可执行文件路径，再运行 `npm run test:vscode`。测试会启动三个临时 VS Code 窗口，验证两个同名项目的路由、关闭目标后旧 ID 失效，以及剩余窗口仍可写。
+将 `FKCLAUDE_VSCODE` 设为 VS Code 可执行文件的路径后，可运行 `npm run test:vscode`。它会启动三个临时窗口，检查同名项目的编辑路由，以及关闭目标后旧 ID 是否失效。
 
-原始 ZIP 和 VSIX 保存在 `original/`。
+最早的 MVP 源码包与 VSIX 保存在 [original/](original/)。
