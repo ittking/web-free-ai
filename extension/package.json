@@ -1,0 +1,47 @@
+{
+  "name": "fkclaude",
+  "displayName": "fkclaude",
+  "description": "Connect an explicitly selected VS Code workspace to Claude through your fkclaude Worker.",
+  "version": "0.2.2",
+  "publisher": "local",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "files": [
+    "extension.js",
+    "icon.svg",
+    "README.md",
+    "icon.png"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "fkclaude",
+          "title": "fkclaude",
+          "icon": "icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "fkclaude": [
+        {
+          "type": "webview",
+          "id": "fkclaude.connection",
+          "name": "连接"
+        }
+      ]
+    }
+  },
+  "type": "commonjs",
+  "icon": "icon.png"
+}
