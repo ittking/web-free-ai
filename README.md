@@ -1,16 +1,15 @@
 # fkclaude
 
-fkclaude 把 Claude 网页连接到你本机的 VS Code。你可以在 Claude 里查看哪些项目在线，选择一个窗口，然后让它读代码、编辑文件，或运行测试脚本和 Git 命令。家里和办公室即使打开了同名项目，也可以分别操作。
+fkclaude 把 Claude 或 Gemini 连接到你本机的 VS Code。你可以查看哪些项目在线，选择一个窗口，然后让它读代码、编辑文件，或运行测试脚本和 Git 命令。家里和办公室即使打开了同名项目，也可以分别操作。
 
 ## 项目怎么工作
 
 | 组件 | 职责 |
 | --- | --- |
-| [Cloudflare Worker](worker/index.mjs) | 提供 `/mcp`，验证部署密钥，使用 Durable Object 管理在线窗口并转发工具请求。 |
+| [Cloudflare Worker](worker/index.mjs) | 为 Claude 提供密钥认证，为 Gemini 提供 OAuth，使用 Durable Object 管理在线窗口并转发工具请求。 |
 | [VS Code 扩展](extension/README.md) | 从本机主动连接 Worker，注册当前工作区，在授权范围内执行文件操作或 Shell 命令，并回传结果。 |
-| [Claude 设置 Skill](skills/claude-fkclaude-setup/SKILL.md) | 为维护者提供 Claude 账号与连接器设置流程，也支持切换账号、退出登录和查询访问暂停通知。手动连接扩展时无需安装这个 Skill。 |
 
-每个部署使用一个 `BRIDGE_TOKEN`，供 Claude 连接器和已授权的 VS Code 窗口共用。项目文件留在本机，所请求的文件内容和命令输出通过 Worker 回传给 Claude。
+每个部署使用一个 `BRIDGE_TOKEN`，供 Claude 连接器和已授权的 VS Code 窗口共用。项目文件留在本机，所请求的文件内容和命令输出通过 Worker 回传给发起请求的客户端。
 
 ## MCP 工具
 
@@ -34,6 +33,12 @@ fkclaude 把 Claude 网页连接到你本机的 VS Code。你可以在 Claude �
 4. 在 VS Code 打开一个受信任的本地文件夹。在 **fkclaude** 面板输入 Worker 根地址（例如 `https://fkclaude.oopc.cc`）和密钥，再点「连接当前窗口」。
 5. 在 Claude 网页添加自定义连接器，名称填 `fkclaude`，地址使用 Worker 根地址加 `/mcp`。认证选择 **API key → Authorization: Bearer**，填同一把密钥。如果界面使用 **Request headers**，把 `Authorization` 的值设为 `Bearer <你的密钥>`。
 
+### Gemini 连接方式
+
+在「关联应用 → 自定义 → Cloud MCP」的服务器网址填写 `https://fkclaude.oopc.cc/gemini/mcp`。客户端 ID 和客户端密钥留空，由 Gemini 自动注册。在 fkclaude 授权页输入部署密钥，确认后返回 Gemini。Gemini 令牌仅用于该入口，Claude 继续使用 `/mcp`。两个入口使用目标窗口的同一套文件写入和 Shell 权限。
+
+Cloudflare Worker 变量 `GEMINI_OAUTH_DISABLED` 设为 `true` 时，可单独关闭 Gemini 入口和 OAuth 路由。
+
 Worker 的 `/healthz` 可用于检查服务是否可达。密钥应使用 32–256 个无空格的 ASCII 字符，保存在 Cloudflare Secret 和插件的密钥存储中。
 
 ## 权限与支持范围
@@ -56,5 +61,3 @@ npm run package:extension
 运行 `BRIDGE_TOKEN="$(openssl rand -hex 32)" npm run dev` 可启动本地模拟 Worker，默认地址为 `http://127.0.0.1:8788`。手动联调时，请先生成一个本地密钥，再把同一个值提供给启动命令和 VS Code 插件。
 
 将 `FKCLAUDE_VSCODE` 设为 VS Code 可执行文件的路径后，可运行 `npm run test:vscode`。它会启动三个临时窗口，检查同名项目的编辑路由，以及关闭目标后旧 ID 是否失效。
-
-最早的 MVP 源码包与 VSIX 保存在 [original/](original/)。

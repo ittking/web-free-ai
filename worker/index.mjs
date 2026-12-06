@@ -1,9 +1,10 @@
 import { DurableObject } from "cloudflare:workers";
-import { tools, uuidPattern, validArguments } from "./tools.mjs";
-import { iconDataUri, iconPng } from "./icon.mjs";
+import { legacyTools, tools, uuidPattern, validArguments } from "./tools.mjs";
+import { iconDataUri, iconPath, iconPng, iconUrl } from "./icon.mjs";
+import { geminiMcpPath, handleOAuth, isOAuthRoute, mcpChallenge, oauthAccess } from "./oauth.mjs";
+import { oauthStorage } from "./oauth-storage.mjs";
 
 const VERSION = "0.2.0";
-const ICON_PATH = "/fkclaude-icon.png";
 const VERSIONS = new Set(["2025-03-26", "2025-06-18", "2025-11-25"]);
 const BODY_LIMIT = 1024 * 1024;
 const JOB_TIMEOUT = 25_000;
@@ -46,7 +47,7 @@ async function readRequest(request) {
   }
 }
 
-async function mcp(request, windows) {
+async function mcp(request, windows, toolCatalog = legacyTools) {
   const protocol = request.headers.get("MCP-Protocol-Version");
   if (protocol && !VERSIONS.has(protocol)) return json({ error: "Unsupported MCP protocol version" }, 400);
   if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
@@ -76,7 +77,7 @@ async function mcp(request, windows) {
           websiteUrl,
           icons: [
             { src: iconDataUri, mimeType: "image/png", sizes: ["64x64"] },
-            { src: new URL(ICON_PATH, websiteUrl).href, mimeType: "image/png", sizes: ["64x64"] },
+            { src: new URL(iconUrl, websiteUrl).href, mimeType: "image/png", sizes: ["64x64"] },
           ],
         },
         instructions: "Call list_projects before file tools. Use the exact target ID for the user's chosen window. Never change the target after an offline or unknown-write error.",
@@ -85,7 +86,7 @@ async function mcp(request, windows) {
     case "ping":
       return reply({});
     case "tools/list":
-      return reply({ tools });
+      return reply({ tools: toolCatalog });
     case "tools/call": {
       const tool = tools.find((item) => item.name === params?.name);
       const args = params?.arguments ?? {};
@@ -113,6 +114,29 @@ async function mcp(request, windows) {
   }
 }
 
+async function gemini(request, url, env, ctx) {
+  const secret = env.BRIDGE_TOKEN;
+  if (typeof secret !== "string" || secret.length < 32) return json({ error: "Bridge secret is not configured" }, 503);
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(secret));
+  const key = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const namespace = env.WINDOWS ?? ctx.exports.WindowBridge;
+  // A fresh namespace key prevents the retired shared endpoint's grants from becoming valid again.
+  const state = namespace.getByName("gemini-oauth:v1:" + key);
+  if (isOAuthRoute(url.pathname)) return handleOAuth(request, url, state, secret);
+
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== url.origin) return json({ error: "Origin rejected" }, 403);
+  const header = request.headers.get("Authorization");
+  const token = header?.startsWith("Bearer ") ? header.slice(7) : null;
+  if (!await oauthAccess(token, state)) {
+    return new Response(null, { status: 401, headers: {
+      "WWW-Authenticate": mcpChallenge(url, !!token),
+      "Cache-Control": "no-store",
+    } });
+  }
+  return mcp(request, namespace.getByName(key), tools);
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -121,16 +145,19 @@ export default {
         request.method === "GET" ? body : null,
         { headers: { "Content-Type": contentType, "Cache-Control": cacheControl } },
       );
-      if (url.pathname === ICON_PATH) return send(iconPng, "image/png", "public, max-age=3600");
-      if (url.pathname === "/favicon.ico") return Response.redirect(new URL(ICON_PATH, url), 302);
+      if (url.pathname === iconPath) return send(iconPng, "image/png", "public, max-age=3600");
+      if (url.pathname === "/favicon.ico") return Response.redirect(new URL(iconUrl, url), 302);
       if (url.pathname === "/") {
         return send(
-          `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>fkclaude</title><meta property="og:title" content="fkclaude"><link rel="icon" type="image/png" href="${ICON_PATH}"><main><h1>fkclaude</h1><p>Claude MCP bridge for VS Code. Connector endpoint: <code>/mcp</code>.</p></main></html>`,
+          `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>fkclaude</title><meta property="og:title" content="fkclaude"><link rel="icon" type="image/png" href="${iconUrl}"><main><h1>fkclaude</h1><p>Claude MCP bridge for VS Code. Connector endpoint: <code>/mcp</code>.</p></main></html>`,
           "text/html; charset=utf-8",
         );
       }
     }
     if (url.pathname === "/healthz" && request.method === "GET") return json({ service: "fkclaude", version: VERSION });
+    if (env.GEMINI_OAUTH_DISABLED !== "true" && (url.pathname === geminiMcpPath || isOAuthRoute(url.pathname))) {
+      return gemini(request, url, env, ctx);
+    }
     if (url.pathname !== "/mcp" && url.pathname !== "/agent") return json({ error: "Not found" }, 404);
     const origin = request.headers.get("Origin");
     if (origin && origin !== url.origin) return json({ error: "Origin rejected" }, 403);
@@ -157,6 +184,10 @@ function projectLabel(value) {
 
 export class WindowBridge extends DurableObject {
   #pending = new Map();
+
+  oauth(operation, input) {
+    return this.ctx.storage.transactionSync(() => oauthStorage(this.ctx.storage.sql, operation, input));
+  }
 
   fetch() {
     const pair = new WebSocketPair();

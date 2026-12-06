@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { createRuntime } from "../worker/dev.mjs";
+import { connectGemini } from "./gemini-oauth.mjs";
 import bridge from "../extension/bridge.js";
 import workspace from "../extension/workspace.js";
 
@@ -76,8 +77,8 @@ test("same-named windows are independently addressable and closed targets never 
   const windows = [];
   t.after(() => windows.forEach((item) => item.stop()));
 
-  async function rpc(method, params, auth = token) {
-    const response = await fetch(new URL("/mcp", url), {
+  async function rpc(method, params, auth = token, path = "/mcp") {
+    const response = await fetch(new URL(path, url), {
       method: "POST",
       headers: { Authorization: `Bearer ${auth}`, "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
@@ -121,6 +122,7 @@ test("same-named windows are independently addressable and closed targets never 
   assert.deepEqual(png, inlinePng);
   assert.equal(png.readUInt32BE(16), 64);
   assert.equal(png.readUInt32BE(20), 64);
+  assert.equal(png.readUInt8(25), 6, "Worker icon must use RGBA");
   assert.equal((await rpc("tools/list")).result.tools.length, 7);
   const local = await create("Laptop", "first", "Pingo");
   const remote = await create("Mac mini", "second", "Pingo", true, undefined, undefined, true);
@@ -133,6 +135,17 @@ test("same-named windows are independently addressable and closed targets never 
   const second = listed.find((item) => item.device === "Mac mini");
   const third = listed.find((item) => item.project === "Notes");
   assert.notEqual(first.target_id, second.target_id);
+  const oauth = await connectGemini(url, token);
+  const gemini = (name, args) => rpc("tools/call", { name, arguments: args }, oauth.access_token, "/gemini/mcp");
+  assert.deepEqual(await rpc("tools/list", {}, oauth.access_token), { status: 401 });
+  assert.deepEqual(await rpc("tools/list", {}, token, "/gemini/mcp"), { status: 401 });
+  assert.deepEqual((await gemini("list_projects")).result.structuredContent.projects, listed);
+  assert.equal((await gemini("write_file", { target_id: second.target_id, path: "gemini.txt", content: "Gemini" })).result.isError, false);
+  assert.equal((await gemini("read_file", { target_id: second.target_id, path: "gemini.txt" })).result.content[0].text, "Gemini");
+  await assert.rejects(access(join(local.folder, "gemini.txt")), { code: "ENOENT" });
+  const geminiShell = (await gemini("run_shell", { target_id: second.target_id, command: "printf gemini" })).result;
+  assert.equal(JSON.parse(geminiShell.content[0].text).stdout, "gemini");
+
   const patch = { path: "README.md", old_text: "before", new_text: "second window only" };
 
   assert.equal(first.shell_enabled, false);
@@ -182,6 +195,11 @@ test("same-named windows are independently addressable and closed targets never 
   assert.equal((await call("write_file", { target_id: first.target_id, path: "new.txt", content: "still online" })).result.isError, false);
   assert.equal(await readFile(join(local.folder, "new.txt"), "utf8"), "still online");
 
+  assert.match((await gemini("write_file", { target_id: second.target_id, path: "offline.txt", content: "test" })).result.content[0].text, /TARGET_OFFLINE/);
+  assert.equal((await oauth.revoke()).status, 200);
+  assert.deepEqual(await gemini("list_projects"), { status: 401 });
+  assert.equal((await rpc("tools/list")).result.tools.length, 7);
+
   const entered = Promise.withResolvers();
   const gate = Promise.withResolvers();
   const replacement = await create("Mac mini", "fourth", "Pingo", true, remote.windowId, async () => {
@@ -213,5 +231,21 @@ test("the extension requires the Worker base URL", () => {
   assert.equal(websocketUrl("http://127.0.0.1:8788"), "ws://127.0.0.1:8788/agent");
   for (const url of ["https://fkclaude.example/mcp", "https://fkclaude.example/?token=123", "http://fkclaude.example"]) {
     assert.throws(() => websocketUrl(url));
+  }
+});
+
+test("disabling Gemini leaves Claude's MCP available", async (t) => {
+  const token = randomBytes(32).toString("hex");
+  const runtime = createRuntime(token, 0, { geminiDisabled: true });
+  t.after(() => runtime.dispose());
+  const url = await runtime.ready;
+  const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+  const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+  const response = await fetch(new URL("/mcp", url), { method: "POST", headers, body });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).result.tools.length, 7);
+  for (const path of ["/gemini/mcp", "/.well-known/oauth-protected-resource/gemini/mcp",
+    "/.well-known/oauth-authorization-server/gemini", "/gemini/oauth/authorize"]) {
+    assert.equal((await fetch(new URL(path, url))).status, 404);
   }
 });

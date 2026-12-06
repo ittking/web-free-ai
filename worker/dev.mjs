@@ -1,7 +1,7 @@
 import { Miniflare } from "miniflare";
 import { fileURLToPath } from "node:url";
 
-export function createRuntime(token, port = 0) {
+export function createRuntime(token, port = 0, { geminiDisabled = false } = {}) {
   if (typeof token !== "string" || token.length < 32) throw new Error("Set BRIDGE_TOKEN to a random token of at least 32 characters.");
   return new Miniflare({
     host: "127.0.0.1",
@@ -10,7 +10,7 @@ export function createRuntime(token, port = 0) {
     modules: true,
     scriptPath: fileURLToPath(new URL("./index.mjs", import.meta.url)),
     durableObjects: { WINDOWS: { className: "WindowBridge", useSQLite: true } },
-    bindings: { BRIDGE_TOKEN: token },
+    bindings: { BRIDGE_TOKEN: token, GEMINI_OAUTH_DISABLED: String(geminiDisabled) },
   });
 }
 

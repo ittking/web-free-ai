@@ -44,6 +44,23 @@ export const tools = [
   }, ["command"], true),
 ];
 
+// Preserve the tool descriptions already published on Claude's /mcp endpoint.
+export const legacyTools = tools.map((tool) => {
+  if (tool.name !== "run_shell") return tool;
+  const { inputSchema } = tool;
+  return {
+    ...tool,
+    description: "Run a non-interactive Shell command or script, including Git, in the selected window’s project directory. The user must approve each command in VS Code. Check status and exit_code, and do not retry an unknown result without inspecting the workspace.",
+    inputSchema: {
+      ...inputSchema,
+      properties: {
+        ...inputSchema.properties,
+        command: { ...inputSchema.properties.command, description: "Exact command or multiline shell script to show for local approval" },
+      },
+    },
+  };
+});
+
 export const uuidPattern = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 
 export function validArguments(tool, args) {
