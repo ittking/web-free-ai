@@ -7,7 +7,7 @@ function websocketUrl(value) {
     throw new Error("服务地址必须使用 HTTPS，本机开发可用 HTTP。");
   }
   if (url.username || url.password || url.search || url.hash || url.pathname !== "/") {
-    throw new Error("请填写服务根地址，例如 https://fkclaude.example.com。");
+    throw new Error("请填写服务根地址，例如 https://web-free-ai.example.com。");
   }
   url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
   url.pathname = "/agent";

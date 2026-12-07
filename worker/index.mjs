@@ -71,8 +71,8 @@ async function mcp(request, windows, toolCatalog = legacyTools) {
         protocolVersion: VERSIONS.has(params?.protocolVersion) ? params.protocolVersion : "2025-11-25",
         capabilities: { tools: {} },
         serverInfo: {
-          name: "fkclaude",
-          title: "fkclaude",
+          name: "web-free-ai",
+          title: "web-free-ai",
           version: VERSION,
           websiteUrl,
           icons: [
@@ -145,16 +145,16 @@ export default {
         request.method === "GET" ? body : null,
         { headers: { "Content-Type": contentType, "Cache-Control": cacheControl } },
       );
-      if (url.pathname === iconPath) return send(iconPng, "image/png", "public, max-age=3600");
+      if (url.pathname === iconPath || url.pathname === "/fkclaude-icon.png") return send(iconPng, "image/png", "public, max-age=3600");
       if (url.pathname === "/favicon.ico") return Response.redirect(new URL(iconUrl, url), 302);
       if (url.pathname === "/") {
         return send(
-          `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>fkclaude</title><meta property="og:title" content="fkclaude"><link rel="icon" type="image/png" href="${iconUrl}"><main><h1>fkclaude</h1><p>Claude MCP bridge for VS Code. Connector endpoint: <code>/mcp</code>.</p></main></html>`,
+          `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>web-free-ai</title><meta property="og:title" content="web-free-ai"><link rel="icon" type="image/png" href="${iconUrl}"><main><h1>web-free-ai</h1><p>MCP bridge for Claude, Gemini, and local VS Code. Claude: <code>/mcp</code>. Gemini: <code>/gemini/mcp</code>.</p></main></html>`,
           "text/html; charset=utf-8",
         );
       }
     }
-    if (url.pathname === "/healthz" && request.method === "GET") return json({ service: "fkclaude", version: VERSION });
+    if (url.pathname === "/healthz" && request.method === "GET") return json({ service: "web-free-ai", version: VERSION });
     if (env.GEMINI_OAUTH_DISABLED !== "true" && (url.pathname === geminiMcpPath || isOAuthRoute(url.pathname))) {
       return gemini(request, url, env, ctx);
     }

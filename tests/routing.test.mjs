@@ -108,8 +108,8 @@ test("same-named windows are independently addressable and closed targets never 
 
   assert.deepEqual(await rpc("tools/list", {}, "incorrect"), { status: 401 });
   const identity = (await rpc("initialize", { protocolVersion: "2025-11-25" })).result.serverInfo;
-  assert.equal(identity.name, "fkclaude");
-  assert.equal(identity.title, "fkclaude");
+  assert.equal(identity.name, "web-free-ai");
+  assert.equal(identity.title, "web-free-ai");
   const inline = identity.icons[0].src;
   assert.match(inline, /^data:image\/png;base64,/);
   const inlinePng = Buffer.from(inline.split(",")[1], "base64");

@@ -8,8 +8,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { createRuntime } from "../../worker/dev.mjs";
 
-const executable = process.env.FKCLAUDE_VSCODE;
-if (!executable) throw new Error("Set FKCLAUDE_VSCODE to the VS Code executable.");
+const executable = process.env.WEB_FREE_AI_VSCODE ?? process.env.FKCLAUDE_VSCODE;
+if (!executable) throw new Error("Set WEB_FREE_AI_VSCODE to the VS Code executable.");
 const tmp = await mkdtemp(join(tmpdir(), "fkclaude-vscode-"));
 const root = new URL("../../", import.meta.url);
 const token = randomBytes(32).toString("hex");

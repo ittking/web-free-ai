@@ -107,14 +107,14 @@ function page(title, description, content, { status = 200, returnToGemini = fals
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${title} · FKClaude</title>
+  <title>${title} · web-free-ai</title>
   <link rel="icon" type="image/png" href="${iconUrl}">
   <style nonce="${nonce}">${styles}</style>
 </head>
 <body>
   <main class="auth-content" aria-labelledby="page-title">
     <header class="auth-header">
-      <p class="brand"><img src="${iconUrl}" width="40" height="40" alt="">FKClaude</p>
+      <p class="brand"><img src="${iconUrl}" width="40" height="40" alt="">web-free-ai</p>
       <h1 id="page-title">${title}</h1>
       <p class="description">${description}</p>
     </header>
@@ -144,7 +144,7 @@ export function consentPage(params, action, badSecret = false) {
     <form method="post" action="${action}">
       ${fields}
       <label for="deployment-secret">部署密钥</label>
-      <input class="field" id="deployment-secret" name="password" type="password" placeholder="输入 FKClaude 部署密钥" required maxlength="1024" autocomplete="current-password"${invalid}>
+      <input class="field" id="deployment-secret" name="password" type="password" placeholder="输入 web-free-ai 部署密钥" required maxlength="1024" autocomplete="current-password"${invalid}>
       ${error}
       <div class="actions"><button class="button" type="submit">授权 Gemini</button></div>
     </form>`, { status: badSecret ? 403 : 200 });

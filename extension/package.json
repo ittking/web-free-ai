@@ -1,8 +1,8 @@
 {
-  "name": "fkclaude",
-  "displayName": "fkclaude",
-  "description": "Connect an explicitly selected VS Code workspace to Claude through your fkclaude Worker.",
-  "version": "0.2.2",
+  "name": "web-free-ai",
+  "displayName": "web-free-ai",
+  "description": "Connect Claude and Gemini to an explicitly selected local VS Code workspace through your own Worker.",
+  "version": "0.2.3",
   "publisher": "local",
   "engines": {
     "vscode": "^1.90.0"
@@ -11,7 +11,8 @@
     "extension.js",
     "icon.svg",
     "README.md",
-    "icon.png"
+    "icon.png",
+    "LICENSE"
   ],
   "main": "./extension.js",
   "activationEvents": [
@@ -26,22 +27,27 @@
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "fkclaude",
-          "title": "fkclaude",
+          "id": "web-free-ai",
+          "title": "web-free-ai",
           "icon": "icon.svg"
         }
       ]
     },
     "views": {
-      "fkclaude": [
+      "web-free-ai": [
         {
           "type": "webview",
-          "id": "fkclaude.connection",
+          "id": "web-free-ai.connection",
           "name": "连接"
         }
       ]
     }
   },
   "type": "commonjs",
-  "icon": "icon.png"
+  "icon": "icon.png",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ittking/web-free-ai.git"
+  }
 }

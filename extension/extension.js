@@ -83,11 +83,11 @@ small { color: var(--vscode-descriptionForeground); }
 <p id="project"></p>
 <form id="settings">
 <label for="url">Worker 服务根地址</label>
-<input id="url" type="url" placeholder="https://fkclaude.example.com" required>
+<input id="url" type="url" placeholder="https://web-free-ai.example.com" required>
 <label for="token">部署密钥</label>
 <input id="token" type="password" placeholder="留空使用已保存的密钥" autocomplete="off">
-<label><input id="writable" type="checkbox"> 允许 Claude 写入当前项目</label>
-<label><input id="shellEnabled" type="checkbox"> 允许 Claude 在当前窗口执行 Shell</label>
+<label><input id="writable" type="checkbox"> 允许写入当前项目</label>
+<label><input id="shellEnabled" type="checkbox"> 允许在当前窗口执行 Shell</label>
 <small>勾选并连接后，命令会以本机用户权限直接运行。断开或切换项目后需重新开启。</small>
 <button type="submit">连接当前窗口</button>
 <button id="disconnect" type="button">断开当前窗口</button>
@@ -116,7 +116,7 @@ api.postMessage({ type: "ready" });
 
 async function activate(context) {
   context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider("fkclaude.connection", {
+    vscode.window.registerWebviewViewProvider("web-free-ai.connection", {
       resolveWebviewView(panel) {
         view = panel.webview;
         view.options = { enableScripts: true, localResourceRoots: [] };

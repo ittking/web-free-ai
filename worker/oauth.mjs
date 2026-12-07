@@ -199,7 +199,7 @@ export async function handleOAuth(request, url, state, secret) {
       authorization_servers: [issuer(url)],
       bearer_methods_supported: ["header"],
       scopes_supported: [scope],
-      resource_name: "fkclaude",
+      resource_name: "web-free-ai",
     });
   }
   try {

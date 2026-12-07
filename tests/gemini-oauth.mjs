@@ -39,7 +39,7 @@ export async function connectGemini(url, deploymentSecret, submitConsent) {
   const consentHtml = await page.text();
   const styleNonce = consentHtml.match(/<style nonce="([A-Za-z0-9_-]+)">/)[1];
   assert.ok(page.headers.get("Content-Security-Policy").includes(`style-src 'nonce-${styleNonce}'`));
-  assert.match(consentHtml, /<img src="\/fkclaude-icon\.png\?v=2"/);
+  assert.match(consentHtml, /<img src="\/web-free-ai-icon\.png\?v=1"/);
   assert.match(consentHtml, /<form method="post" action="\/gemini\/oauth\/authorize">/);
 
   const post = (endpoint, fields, origin) => fetch(endpoint, {

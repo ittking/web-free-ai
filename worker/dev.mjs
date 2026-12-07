@@ -16,6 +16,6 @@ export function createRuntime(token, port = 0, { geminiDisabled = false } = {}) 
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const runtime = createRuntime(process.env.BRIDGE_TOKEN, Number(process.env.PORT ?? 8788));
-  console.log(`fkclaude listening at ${await runtime.ready}`);
+  console.log(`web-free-ai listening at ${await runtime.ready}`);
   for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => runtime.dispose());
 }

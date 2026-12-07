@@ -5,11 +5,12 @@ import { join, resolve } from "node:path";
 import { build } from "esbuild";
 
 const root = new URL("../", import.meta.url);
-const stage = await mkdtemp(join(tmpdir(), "fkclaude-vsix-"));
+const stage = await mkdtemp(join(tmpdir(), "web-free-ai-vsix-"));
 try {
   for (const file of ["package.json", "icon.svg", "icon.png", "README.md"]) {
     await cp(new URL(`extension/${file}`, root), join(stage, file));
   }
+  await cp(new URL("LICENSE", root), join(stage, "LICENSE"));
   await build({
     entryPoints: [new URL("extension/extension.js", root).pathname],
     outfile: join(stage, "extension.js"),

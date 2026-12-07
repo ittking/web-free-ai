@@ -1,5 +1,5 @@
 {
-  "name": "fkclaude",
+  "name": "web-free-ai",
   "version": "0.2.0",
   "private": true,
   "scripts": {
@@ -20,5 +20,10 @@
   "dependencies": {
     "ws": "^8.23.1"
   },
-  "type": "module"
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ittking/web-free-ai.git"
+  }
 }
